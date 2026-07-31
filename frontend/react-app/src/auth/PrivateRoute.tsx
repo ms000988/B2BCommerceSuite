@@ -9,5 +9,6 @@ interface Props {
 export default function PrivateRoute({ children }: Props) {
   const { user } = useContext(AuthContext);
   if (!user) return <Navigate to="/login" replace />;
+  console.log("USER FROM CONTEXT:", user);
   return <>{children}</>;
 }

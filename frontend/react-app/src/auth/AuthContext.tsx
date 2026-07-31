@@ -19,7 +19,6 @@ export const AuthContext = createContext<AuthContextValue>({
   logout: () => {},
 });
 
-// استخراج بيانات المستخدم من الـ JWT
 const extractUser = (token: string): AuthUser => {
   const decoded: any = jwtDecode(token);
 
@@ -37,7 +36,6 @@ const extractUser = (token: string): AuthUser => {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
 
-  // تحميل المستخدم عند فتح الموقع
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
@@ -51,7 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // تسجيل الدخول
   const login = (token: string) => {
+    console.log("Logging in with token:", token);
     localStorage.setItem("token", token);
+     const token1 = localStorage.getItem("token");
+     console.log("Token in localStorage after login:", token1);
     setUser(extractUser(token));
   };
 

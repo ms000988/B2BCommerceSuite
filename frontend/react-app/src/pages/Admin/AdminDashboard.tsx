@@ -1,29 +1,96 @@
+
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
-
-interface Summary {
-  totalUsers: number;
-  totalProducts: number;
-  totalOrders: number;
-  totalRevenue: number;
-}
+import { Product } from "../../types/Product";
+import AdminLayout from "../../layouts/AdminLayout";
 
 export default function AdminDashboard() {
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState<number>(0);
+  const [description, setDescription] = useState("");
+  const [stock, setStock] = useState<number>(0);
+
+  const loadProducts = () => {
+    api.get<Product[]>("/products").then((res) => setProducts(res.data));
+  };
 
   useEffect(() => {
-    api.get<Summary>("/admin/analytics/summary").then((res) => setSummary(res.data));
+    loadProducts();
   }, []);
 
-  if (!summary) return <p>Loading...</p>;
+  const addProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await api.post("/products", { name, price, description, stock });
+    setName("");
+    setPrice(0);
+    setDescription("");
+    setStock(0);
+    loadProducts();
+  };
+
+  const deleteProduct = async (id: number) => {
+    await api.delete(`/products/${id}`);
+    loadProducts();
+  };
 
   return (
-    <div>
+      <AdminLayout>
+    <div style={{ padding: "20px" }}>
       <h2>Admin Dashboard</h2>
-      <p>Total Users: {summary.totalUsers}</p>
-      <p>Total Products: {summary.totalProducts}</p>
-      <p>Total Orders: {summary.totalOrders}</p>
-      <p>Total Revenue: {summary.totalRevenue}$</p>
+
+      <h3>Add Product</h3>
+      <form
+        onSubmit={addProduct}
+        style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "300px" }}
+      >
+        <input
+          placeholder="Name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <input
+          placeholder="Price"
+          type="number"
+          value={price}
+          onChange={(e) => setPrice(Number(e.target.value))}
+          required
+        />
+        <input
+          placeholder="Description"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          required
+        />
+        <input
+          placeholder="Stock"
+          type="number"
+          value={stock}
+          onChange={(e) => setStock(Number(e.target.value))}
+          required
+        />
+        <button type="submit">Add</button>
+      </form>
+
+      <h3 style={{ marginTop: "30px" }}>Products</h3>
+      {products.map((p) => (
+          <div key={p.id} style={{ marginBottom: "8px" }}>
+            <strong>{p.name}</strong> — {p.price}$ (Stock: {p.stock})
+                
+            <a href={`/admin/products/${p.id}`} style={{ marginLeft: "10px" }}>
+              <button>Edit</button>
+            </a>
+                
+            <button
+              onClick={() => deleteProduct(p.id)}
+              style={{ marginLeft: "10px" }}
+            >
+              Delete
+            </button>
+          </div>
+      ))}
     </div>
+    </AdminLayout>
   );
 }

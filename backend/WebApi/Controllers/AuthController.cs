@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using WebApi.Data;
 using WebApi.DTOs;
+using WebApi.Helpers;
 using WebApi.Models;
 
 namespace WebApi.Controllers;
@@ -17,6 +18,7 @@ public class AuthController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IConfiguration _config;
+    private readonly AuthHelper _authHelper=new AuthHelper();
 
     public AuthController(AppDbContext db, IConfiguration config)
     {
@@ -30,7 +32,7 @@ public class AuthController : ControllerBase
         if (await _db.Users.AnyAsync(u => u.Username == dto.Username))
             return BadRequest("Username already exists");
 
-        CreatePasswordHash(dto.Password, out byte[] hash, out byte[] salt);
+        _authHelper.CreatePasswordHash(dto.Password, out byte[] hash, out byte[] salt);
 
         var user = new User
         {
@@ -51,11 +53,14 @@ public async Task<IActionResult> Login(LoginDto dto)
 {
     if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Password))
         return BadRequest("Username and password are required");
-
-    var user = await _db.Users.FirstOrDefaultAsync(u => u.Username == dto.Username);
+        User user ;
+    if(dto.Username.Contains("@"))
+      user= await _db.Users.FirstOrDefaultAsync(u => u.Email == dto.Username);
+    else
+      user = await _db.Users.FirstOrDefaultAsync(u => u.Username == dto.Username);
     if (user == null) return BadRequest("User not found");
 
-    if (!VerifyPassword(dto.Password, user.PasswordHash, user.PasswordSalt))
+    if (!_authHelper.VerifyPassword(dto.Password, user.PasswordHash, user.PasswordSalt))
         return BadRequest("Wrong password");
 
     var token = CreateToken(user);
@@ -64,7 +69,7 @@ public async Task<IActionResult> Login(LoginDto dto)
 }
 
 
-    private string CreateToken(User user)
+  private string CreateToken(User user)
     {
         var claims = new[]
         {
@@ -77,25 +82,13 @@ public async Task<IActionResult> Login(LoginDto dto)
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var jwt = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
             claims: claims,
             expires: DateTime.UtcNow.AddDays(7),
             signingCredentials: creds
         );
 
         return new JwtSecurityTokenHandler().WriteToken(jwt);
-    }
-
-    private void CreatePasswordHash(string password, out byte[] hash, out byte[] salt)
-    {
-        using var hmac = new HMACSHA256();
-        salt = hmac.Key;
-        hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
-    }
-
-    private bool VerifyPassword(string password, byte[] hash, byte[] salt)
-    {
-        using var hmac = new HMACSHA256(salt);
-        var computed = hmac.ComputeHash(Encoding.UTF8.GetBytes(password));
-        return computed.SequenceEqual(hash);
     }
 }

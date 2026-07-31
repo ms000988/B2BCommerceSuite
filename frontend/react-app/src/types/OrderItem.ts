@@ -8,9 +8,4 @@ export interface OrderItem {
   product?: Product;
 }
 
-export interface Order {
-  id: number;
-  createdAt: string;
-  items: OrderItem[];
-  total: number;
-}
+

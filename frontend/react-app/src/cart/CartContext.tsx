@@ -1,50 +1,60 @@
 import { createContext, useState, ReactNode } from "react";
 import { Product } from "../types/Product";
 
-export interface CartItem {
-  product: Product;
+interface CartItem extends Product {
   quantity: number;
 }
 
 interface CartContextValue {
-  items: CartItem[];
+  cart: CartItem[];
   addToCart: (product: Product) => void;
   removeFromCart: (id: number) => void;
   clearCart: () => void;
+  decreaseQuantity: (id: number) => void;
 }
 
 export const CartContext = createContext<CartContextValue>({
-  items: [],
+  cart: [],
   addToCart: () => {},
   removeFromCart: () => {},
   clearCart: () => {},
+  decreaseQuantity: () => {},
 });
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
 
   const addToCart = (product: Product) => {
-    setItems((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
+    setCart((prev) => {
+      const existing = prev.find((p) => p.id === product.id);
       if (existing) {
-        return prev.map((i) =>
-          i.product.id === product.id
-            ? { ...i, quantity: i.quantity + 1 }
-            : i
+        return prev.map((p) =>
+          p.id === product.id ? { ...p, quantity: p.quantity + 1 } : p
         );
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { ...product, quantity: 1 }];
     });
   };
 
   const removeFromCart = (id: number) => {
-    setItems((prev) => prev.filter((i) => i.product.id !== id));
+    setCart((prev) => prev.filter((p) => p.id !== id));
   };
 
-  const clearCart = () => setItems([]);
+  const clearCart = () => setCart([]);
+  const decreaseQuantity = (id: number) => {
+  setCart((prev) =>
+    prev
+      .map((p) =>
+        p.id === id
+          ? { ...p, quantity: p.quantity - 1 }
+          : p
+      )
+      .filter((p) => p.quantity > 0)
+  );
+};
 
   return (
-    <CartContext.Provider value={{ items, addToCart, removeFromCart, clearCart }}>
+    <CartContext.Provider value={{ cart, addToCart, removeFromCart, clearCart, decreaseQuantity }}>
       {children}
     </CartContext.Provider>
   );

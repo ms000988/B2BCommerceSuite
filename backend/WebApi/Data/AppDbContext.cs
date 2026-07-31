@@ -11,5 +11,8 @@ public class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Coupon> Coupons => Set<Coupon>();
+    public DbSet<FlashSale> FlashSales { get; set; }
 
 }

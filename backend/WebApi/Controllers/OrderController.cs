@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WebApi.Data;
+using WebApi.DTOs;
 using WebApi.Models;
 
 namespace WebApi.Controllers;
@@ -43,28 +45,49 @@ public class OrdersController : ControllerBase
     }
 
     // POST: api/orders
+    [Authorize]
     [HttpPost]
-    public async Task<IActionResult> Create(Order order)
+    public async Task<IActionResult> CreateOrder(
+        CreateOrderDto dto)
     {
-        foreach (var item in order.Items)
+        var userId = int.Parse(
+            User.FindFirst("UserId")!.Value
+        );
+
+        decimal total = 0;
+
+        var order = new Order
         {
-            var product = await _db.Products.FindAsync(item.ProductId);
+            UserId = userId,
+            Status = "Pending",
+            PaymentStatus = "Pending",
+            PaymentMethod = dto.PaymentMethod
+        };
+
+        foreach (var item in dto.Items)
+        {
+            var product = await _db.Products
+                .FindAsync(item.ProductId);
+
             if (product == null)
-                return BadRequest($"Product {item.ProductId} not found");
+                return BadRequest();
 
-            if (product.Stock < item.Quantity)
-                return BadRequest($"Not enough stock for product {product.Name}");
+            total += product.Price * item.Quantity;
 
-            // Set price
-            item.UnitPrice = product.Price;
-
-            // Reduce stock
-            product.Stock -= item.Quantity;
+            order.Items.Add(new OrderItem
+            {
+                ProductId = product.Id,
+                Quantity = item.Quantity,
+                UnitPrice = product.Price
+            });
         }
 
+        order.TotalAmount = total;
+
         _db.Orders.Add(order);
+
         await _db.SaveChangesAsync();
 
-        return Ok(order);
+        return Ok(order.Id);
     }
 }
